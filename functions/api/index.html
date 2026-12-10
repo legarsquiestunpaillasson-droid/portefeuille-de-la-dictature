@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portefeuille Citoyen - Code Dictatorial</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>Portefeuille Citoyen</h1>
+        <span class="devise" id="siteDevise">Chargement...</span>
+        <a href="https://code-dictatorial.netlify.app" class="btn btn-outline">← Code Dictatorial</a>
+    </header>
+
+    <!-- VUE CONNEXION (Unique pour tous) -->
+    <div class="container" id="loginView">
+        <div class="card" style="max-width: 400px; margin: 0 auto;">
+            <h2 style="text-align: center;">Identification</h2>
+            <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">Citoyens et Dirigeants, entrez vos identifiants.</p>
+            
+            <input type="text" id="loginUser" placeholder="Nom (ex: Cédric, Léonie, ou Citoyen)">
+            <input type="password" id="loginPass" placeholder="Mot de passe">
+            
+            <button class="btn" style="width: 100%; margin-top: 10px;" onclick="login()">Se connecter</button>
+            <p id="loginError" style="color: var(--accent); text-align: center; display: none;">Identifiants incorrects.</p>
+        </div>
+    </div>
+
+    <!-- VUE CITOYEN (Portefeuille) -->
+    <div class="container hidden" id="profileView">
+        <div class="card">
+            <h2>Fiche de <span id="pseudo"></span></h2>
+            <p>Statut : <strong id="statut" style="color: var(--gold);"></strong></p>
+            
+            <div style="margin-top: 30px;">
+                <h3>Portefeuille Flouz</h3>
+                <div class="flouz-display" id="flouzDisplay">0 F</div>
+                <label><input type="checkbox" id="checkFlouz" style="width: auto; margin-right: 10px;"> Rendre mon solde public</label>
+            </div>
+
+            <div style="margin-top: 30px;">
+                <h3>Casier Judiciaire</h3>
+                <div id="casierContainer"></div>
+                <label style="display: block; margin-top: 15px;"><input type="checkbox" id="checkCasier" style="width: auto; margin-right: 10px;"> Rendre mon casier public</label>
+            </div>
+
+            <hr style="border-color: #444; margin: 30px 0;">
+            
+            <h3>Modifier mon mot de passe</h3>
+            <input type="password" id="newPass" placeholder="Nouveau mot de passe (laisser vide pour ne pas changer)">
+            
+            <button class="btn" onclick="saveProfile()">Enregistrer les modifications</button>
+            <button class="btn btn-outline" onclick="logout()" style="float: right;">Déconnexion</button>
+        </div>
+    </div>
+
+    <script>
+        let currentCitizen = null;
+
+        fetch('/api/config').then(r => r.json()).then(data => {
+            if(data.devise) document.getElementById('siteDevise').innerText = data.devise;
+            else document.getElementById('siteDevise').innerText = "« Saucisson, Patricia, TKS »";
+        });
+
+        async function login() {
+            const username = document.getElementById('loginUser').value;
+            const password = document.getElementById('loginPass').value;
+            
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                if (data.role === 'dictator') {
+                    sessionStorage.setItem('dictatorAuth', password);
+                    window.location.href = 'admin.html';
+                } else {
+                    currentCitizen = data.citizen;
+                    currentCitizen.username = username; 
+                    showProfile();
+                }
+            } else {
+                document.getElementById('loginError').style.display = 'block';
+            }
+        }
+
+        function showProfile() {
+            document.getElementById('loginView').classList.add('hidden');
+            document.getElementById('profileView').classList.remove('hidden');
+            
+            document.getElementById('pseudo').innerText = currentCitizen.username;
+            document.getElementById('statut').innerText = currentCitizen.status;
+            document.getElementById('flouzDisplay').innerText = currentCitizen.flouz.toLocaleString() + ' F';
+            
+            document.getElementById('checkFlouz').checked = currentCitizen.flouzVisible;
+            document.getElementById('checkCasier').checked = currentCitizen.casierVisible;
+
+            const container = document.getElementById('casierContainer');
+            container.innerHTML = '';
+            if (currentCitizen.casier.length === 0) {
+                container.innerHTML = '<p style="color: var(--text-muted);">Aucune infraction. Bon citoyen !</p>';
+            } else {
+                currentCitizen.casier.forEach(c => {
+                    const div = document.createElement('div');
+                    div.className = 'casier-item';
+                    div.innerHTML = `<strong>${c.article}</strong> : ${c.peine} <small>Le ${new Date(c.date).toLocaleDateString()}</small>`;
+                    container.appendChild(div);
+                });
+            }
+        }
+
+        async function saveProfile() {
+            const newPassword = document.getElementById('newPass').value;
+            const flouzVisible = document.getElementById('checkFlouz').checked;
+            const casierVisible = document.getElementById('checkCasier').checked;
+
+            const res = await fetch('/api/updateProfile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    username: currentCitizen.username, 
+                    newPassword, flouzVisible, casierVisible 
+                })
+            });
+            
+            if (res.ok) {
+                alert('Modifications enregistrées !');
+                document.getElementById('newPass').value = '';
+                if(newPassword) currentCitizen.password = newPassword;
+            }
+        }
+
+        function logout() {
+            location.reload();
+        }
+    </script>
+</body>
+</html>
