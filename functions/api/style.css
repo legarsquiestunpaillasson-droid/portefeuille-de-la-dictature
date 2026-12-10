@@ -1,0 +1,89 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+:root {
+    --bg-color: #1a1a1a;
+    --panel-bg: #2a2a2a;
+    --text-main: #f0f0f0;
+    --text-muted: #a0a0a0;
+    --accent: #d93838; /* Rouge dictateur */
+    --accent-hover: #b02a2a;
+    --gold: #f1c40f;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-main);
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+header {
+    background-color: var(--panel-bg);
+    padding: 15px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px solid var(--accent);
+}
+
+header h1 { margin: 0; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 2px;}
+header .devise { color: var(--gold); font-style: italic; font-weight: 600; }
+
+.btn {
+    background-color: var(--accent);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: 600;
+    text-decoration: none;
+    transition: 0.2s;
+}
+.btn:hover { background-color: var(--accent-hover); }
+.btn-outline { background: transparent; border: 2px solid var(--accent); }
+.btn-outline:hover { background: var(--accent); }
+
+.container {
+    max-width: 1000px;
+    margin: 40px auto;
+    padding: 20px;
+    width: 90%;
+}
+
+.card {
+    background-color: var(--panel-bg);
+    padding: 30px;
+    border-radius: 8px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    margin-bottom: 20px;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    background: #111;
+    border: 1px solid #444;
+    color: white;
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+
+.hidden { display: none !important; }
+
+/* Portefeuille */
+.flouz-display { font-size: 2rem; color: var(--gold); font-weight: 800; margin: 10px 0;}
+.casier-item { background: #1a1a1a; padding: 10px; border-left: 4px solid var(--accent); margin-bottom: 10px; }
+.casier-item small { color: var(--text-muted); display: block; margin-top: 5px;}
+
+/* Admin Table */
+table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+th, td { padding: 12px; text-align: left; border-bottom: 1px solid #444; }
+th { color: var(--accent); }
+
+.music-player { margin-top: 20px; width: 100%; }
