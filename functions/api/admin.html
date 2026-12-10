@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cabinet des Dictateurs</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header style="border-bottom-color: var(--gold);">
+        <h1 id="headerTitle">Cabinet des Dictateurs</h1>
+        <span class="devise">Accès Restreint</span>
+        <a href="index.html" class="btn btn-outline">← Déconnexion</a>
+    </header>
+
+    <div class="container" id="adminView">
+        <div class="card">
+            <h2>Créer un citoyen</h2>
+            <div style="display: flex; gap: 10px;">
+                <input type="text" id="newCitizenName" placeholder="Nom du citoyen">
+                <button class="btn" onclick="createCitizen()">Créer le compte</button>
+            </div>
+            <p style="font-size: 0.8rem; color: var(--text-muted);">Le mot de passe initial sera "1234". Le citoyen pourra le changer.</p>
+        </div>
+
+        <div class="card">
+            <h2>Sanctionner un citoyen</h2>
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <select id="punishCitizen" style="flex: 1;"></select>
+                <select id="punishArticle" style="flex: 1;">
+                    <option value="Art. 22">Art. 22 - Vol de stickers</option>
+                    <option value="Art. 23">Art. 23 - Meurtre</option>
+                    <option value="Art. 24">Art. 24 - Agression</option>
+                    <option value="Art. 25">Art. 25 - Harcèlement</option>
+                    <option value="Art. 26">Art. 26 - Haute Trahison</option>
+                </select>
+                <input type="text" id="punishPeine" placeholder="Peine (ex: Bannissement définitif)" style="flex: 1;">
+                <button class="btn" onclick="applySentence()" style="background-color: var(--accent);">Appliquer</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Registre de la Dictature</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Citoyen</th>
+                        <th>Flouz</th>
+                        <th>Statut</th>
+                        <th>Public</th>
+                    </tr>
+                </thead>
+                <tbody id="citizenTableBody"></tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>Paramètres du Site</h2>
+            <label>Devise Nationale</label>
+            <input type="text" id="configDevise">
+            
+            <label>Hymne National (Uploader un fichier .mp3 léger)</label>
+            <input type="file" id="configHymne" accept="audio/*">
+            
+            <button class="btn" onclick="saveConfig()" style="margin-top: 15px;">Mettre à jour les paramètres</button>
+        </div>
+    </div>
+
+    <script>
+        const adminPass = sessionStorage.getItem('dictatorAuth');
+        
+        if (!adminPass) {
+            window.location.href = 'index.html';
+        }
+
+        let allCitizens = {};
+
+        async function loadData() {
+            const res = await fetch('/api/admin/getAll', {
+                headers: { 'X-Dictator-Auth': adminPass }
+            });
+            
+            if (!res.ok) {
+                sessionStorage.removeItem('dictatorAuth');
+                window.location.href = 'index.html';
+                return;
+            }
+
+            const data = await res.json();
+            allCitizens = data.citizens;
+            
+            const tbody = document.getElementById('citizenTableBody');
+            const select = document.getElementById('punishCitizen');
+            tbody.innerHTML = '';
+            select.innerHTML = '<option value="">Sélectionner un citoyen...</option>';
+
+            for (const [key, c] of Object.entries(allCitizens)) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${c.username}</td>
+                    <td style="color: var(--gold);">${c.flouz.toLocaleString()} F</td>
+                    <td>${c.status}</td>
+                    <td>${c.flouzVisible ? 'Oui' : 'Non'} / ${c.casierVisible ? 'Oui' : 'Non'}</td>
+                `;
+                tbody.appendChild(tr);
+                
+                const opt = document.createElement('option');
+                opt.value = c.username;
+                opt.innerText = c.username;
+                select.appendChild(opt);
+            }
+
+            if (data.config.devise) document.getElementById('configDevise').value = data.config.devise;
+        }
+
+        async function createCitizen() {
+            const name = document.getElementById('newCitizenName').value;
+            if (!name) return;
+
+            const res = await fetch('/api/admin/createCitizen', {
+                method: 'POST',
+                headers: { 'X-Dictator-Auth': adminPass, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: name })
+            });
+            const data = await res.json();
+            
+            if (data.success) {
+                alert('Citoyen créé ! Mot de passe : 1234');
+                document.getElementById('newCitizenName').value = '';
+                loadData();
+            } else {
+                alert(data.message);
+            }
+        }
+
+        async function applySentence() {
+            const username = document.getElementById('punishCitizen').value;
+            const article = document.getElementById('punishArticle').value;
+            const peine = document.getElementById('punishPeine').value;
+
+            if (!username || !peine) return alert('Remplis tous les champs');
+
+            const res = await fetch('/api/admin/applySentence', {
+                method: 'POST',
+                headers: { 'X-Dictator-Auth': adminPass, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, article, peine })
+            });
+            
+            if (res.ok) {
+                alert('Sanction appliquée !');
+                document.getElementById('punishPeine').value = '';
+                loadData();
+            }
+        }
+
+        async function saveConfig() {
+            const devise = document.getElementById('configDevise').value;
+            const fileInput = document.getElementById('configHymne');
+            
+            let hymneBase64 = null;
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                hymneBase64 = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            const res = await fetch('/api/admin/updateConfig', {
+                method: 'POST',
+                headers: { 'X-Dictator-Auth': adminPass, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ devise, hymne: hymneBase64 })
+            });
+            
+            if (res.ok) {
+                alert('Paramètres mis à jour !');
+            }
+        }
+
+        loadData();
+    </script>
+</body>
+</html>
